@@ -85,6 +85,8 @@ function Sidebar({ isOpen, setIsOpen }) {
       icon: "👥",
     },
     { name: "Pricing Settings", path: "/pricing", icon: "$" },
+    { name: "Customer Analytics", path: "/customer-analytics", icon: "◫" },
+    { name: 'Sales & Profit', path: '/sales-intelligence', icon: '$' },
     {
       name: "Phone Verification",
       path: "/phone-verification",

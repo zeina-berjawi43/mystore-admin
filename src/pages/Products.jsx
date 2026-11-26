@@ -1,4 +1,5 @@
 import ProductImage from "../components/ProductImage";
+import CostPricing from '../components/CostPricing';
 import ImageFrameEditor from "../components/ImageFrameEditor";
 import { authorizedFetch as fetch } from '../utils/admin-api';
 import { sessionStorageAdapter } from '../utils/session-storage';
@@ -53,6 +54,7 @@ const [editingProduct, setEditingProduct] =
 useState(null);
 
 const [saving, setSaving] = useState(false);
+const [pricingBusy, setPricingBusy] = useState(false);
 const [uploadingImage, setUploadingImage] =
 useState(false);
 
@@ -88,6 +90,7 @@ const [form, setForm] = useState({
 name: "",
 description: "",
 price: "",
+costPrice: "",
 discount: 0,
 image: "",
 category: "",
@@ -469,6 +472,7 @@ try {
 // ============================================================
 
 const resetForm = () => {
+setPricingBusy(false);
 if (imagePreview && imagePreview.startsWith("blob:")) {
 URL.revokeObjectURL(imagePreview);
 }
@@ -477,6 +481,7 @@ setForm({
   name: "",
   description: "",
   price: "",
+  costPrice: "",
   discount: 0,
   image: "",
   category: "",
@@ -517,6 +522,7 @@ setForm({
   name: product.name || "",
   description: product.description || "",
   price: product.price ?? "",
+  costPrice: product.costPrice ?? "",
   discount: product.discount ?? 0,
   image: product.image || "",
   imageFrame: product.imageFrame,
@@ -563,6 +569,9 @@ return originalPrice - (originalPrice * discountPercentage) / 100;
 
 const handleSubmit = async (event) => {
 event.preventDefault();
+if (pricingBusy) { alert('Wait for a valid pricing calculation before saving.'); return; }
+// Invalid cost text must never serialize as null and silently clear a saved cost.
+if (String(form.costPrice ?? '').trim() !== '' && !/^\d{1,7}(\.\d{1,8})?$/.test(String(form.costPrice).trim())) { alert('Enter a valid cost (for example 12.50) or leave it empty.'); return; }
 
 if (
   !form.name.trim() ||
@@ -615,6 +624,7 @@ try {
     name: form.name.trim(),
     description: form.description.trim(),
     price,
+    costPrice: form.costPrice === '' ? null : Number(form.costPrice),
     discount,
     image: imageURL,
     ...(form.imageFrame !== undefined ? { imageFrame: form.imageFrame } : {}),
@@ -1285,21 +1295,8 @@ return ( <div className="products-page"> <div className="products-header"> <div>
             />
           </div>
 
+          <CostPricing key={editingProduct?._id || 'new'} selling={String(form.price)} cost={String(form.costPrice ?? '')} onChange={values => setForm(previous => ({ ...previous, ...values }))} onBusy={setPricingBusy} disabled={saving} />
           <div className="form-row">
-            <div className="form-group">
-              <label>Original Price *</label>
-              <input
-                type="number"
-                name="price"
-                value={form.price}
-                onChange={handleChange}
-                placeholder="0.00"
-                min="0"
-                step="0.01"
-                required
-              />
-            </div>
-
             <div className="form-group">
               <label>Discount %</label>
               <input

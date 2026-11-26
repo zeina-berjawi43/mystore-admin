@@ -28,6 +28,8 @@ import Notifications from "./pages/Notifications";
 import PhoneVerification from "./pages/PhoneVerification";
 import AddAdmin from "./pages/AddAdmin";
 const Invoice = lazy(() => import("./pages/Invoice"));
+const CustomerAnalytics = lazy(() => import("./pages/CustomerAnalytics"));
+const SalesIntelligence = lazy(() => import('./pages/SalesIntelligence'));
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 import DeleteAccount from "./pages/DeleteAccount";
 import Departments from "./pages/Departments";
@@ -121,6 +123,8 @@ function App() {
           }
         >
           <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/sales-intelligence" element={<Suspense fallback={<div role="status">Loading sales intelligence…</div>}><SalesIntelligence /></Suspense>} />
+          <Route path="/customer-analytics" element={<Suspense fallback={<div role="status">Loading customer analytics…</div>}><CustomerAnalytics /></Suspense>} />
           <Route path="/orders" element={<Orders />} />
           <Route path="/invoices/:invoiceId" element={<Suspense fallback={<div className="loading">Loading...</div>}><Invoice /></Suspense>} />
           <Route path="/products" element={<Products />} />

@@ -7,7 +7,7 @@ import './CustomerAnalytics.css';
 
 const API = 'https://mystore-backend-u6ey.onrender.com/analytics';
 const count = value => Number(value || 0).toLocaleString();
-const initial = () => ({ ...analyticsRange('30'), group: 'wholesale', platform: 'all', campaign: 'all' });
+const initial = () => ({ ...analyticsRange('30'), group: 'all', platform: 'all', campaign: 'all' });
 function Metric({ label, value, detail, accent }) {
   return <article className={`ca-metric${accent ? ' ca-metric-accent' : ''}`}><span>{label}</span><strong>{value}</strong><small>{detail}</small></article>;
 }
@@ -54,7 +54,7 @@ export default function CustomerAnalytics() {
       <label>Date preset<select defaultValue="custom" onChange={event => { if (event.target.value !== 'custom') setDraft(previous => ({ ...previous, ...analyticsRange(event.target.value) })); }}><option value="custom">Custom range</option><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select></label>
       <label>From<input type="date" required value={draft.from} max={draft.to} onChange={event => update('from', event.target.value)} /></label>
       <label>To<input type="date" required value={draft.to} min={draft.from} max={analyticsDay()} onChange={event => update('to', event.target.value)} /></label>
-      <label>Customer group<select value={draft.group} onChange={event => update('group', event.target.value)}><option value="wholesale">Wholesale</option><option value="retail">Retail</option><option value="all">All groups</option><option value="unknown">Unmapped</option></select></label>
+      <label>Customer group<select value={draft.group} onChange={event => update('group', event.target.value)}><option value="all">All customers</option><option value="wholesale">Wholesale</option><option value="retail">Household</option></select></label>
       <label>Platform<select value={draft.platform} onChange={event => update('platform', event.target.value)}><option value="all">All platforms</option><option value="android">Android</option><option value="web">Web</option><option value="unknown">Unknown</option></select></label>
       <label>Campaign<select value={draft.campaign} onChange={event => update('campaign', event.target.value)}><option value="all">All campaigns</option><option value="unknown">Unknown / unattributed</option>{campaigns.map(id => <option key={id}>{id}</option>)}</select></label>
       <button className="ca-primary" disabled={loading}>Apply filters</button>

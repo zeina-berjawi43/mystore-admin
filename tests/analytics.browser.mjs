@@ -106,7 +106,7 @@ try {
   const script = await send('Page.addScriptToEvaluateOnNewDocument', { source: '(' + adminFixture.toString() + ')()' });
   await send('Page.navigate', { url: `http://127.0.0.1:${admin.address().port}/customer-analytics` });
   await until(`document.querySelectorAll('.ca-metric').length === 8`);
-  assert.equal(await evaluate('window.analyticsFilters[0].group'), 'wholesale');
+  assert.equal(await evaluate('window.analyticsFilters[0].group'), 'all');
   assert.ok(await evaluate(`document.body.innerText.includes('Behavioral collection is disabled') && document.body.innerText.includes('50.0%') && document.body.innerText.includes('Below the minimum order')`));
   await evaluate(`const select=Array.from(document.querySelectorAll('.ca-filters label')).find(node=>node.textContent.includes('Customer group')).querySelector('select'); select.value='retail'; select.dispatchEvent(new Event('change',{bubbles:true}));`); await click('Apply filters');
   await until(`window.analyticsFilters.at(-1).group === 'retail' && document.querySelectorAll('.ca-metric').length === 8`);

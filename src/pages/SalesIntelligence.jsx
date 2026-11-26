@@ -4,7 +4,7 @@ import { getToken } from '../utils/auth';
 import { analyticsRange } from '../utils/analytics-format';
 import './CustomerAnalytics.css';
 const API = 'https://mystore-backend-u6ey.onrender.com';
-const behavior = { products: 'Product Performance', funnel: 'Sales Funnel', carts: 'Cart Abandonment', price: 'Price Analysis' };
+const behavior = { registration: 'Registration & Conversion', products: 'Product Performance', funnel: 'Sales Funnel', carts: 'Cart Abandonment', price: 'Price Analysis' };
 const label = value => value.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, c => c.toUpperCase());
 function displayMetric(value) {
   if (value == null) return 'Unavailable';

@@ -3,6 +3,7 @@ import axios from '../utils/admin-api';
 import { getToken } from '../utils/auth';
 import { analyticsDay, analyticsDate, analyticsReason, conversion, analyticsRange } from '../utils/analytics-format';
 import AnalyticsProducts, { AnalyticsCarts, AnalyticsFunnel } from './AnalyticsProducts';
+import { money } from '../utils/report-format';
 import './CustomerAnalytics.css';
 
 const API = 'https://mystore-backend-u6ey.onrender.com/analytics';
@@ -12,8 +13,14 @@ function Metric({ label, value, detail, accent }) {
   return <article className={`ca-metric${accent ? ' ca-metric-accent' : ''}`}><span>{label}</span><strong>{value}</strong><small>{detail}</small></article>;
 }
 function Cohort({ days, registrations }) {
-  const eligible = registrations[`eligible${days}`] || 0, converted = registrations[`converted${days}`] || 0;
-  return <div className="ca-cohort"><div><strong>{days}-day first order</strong><span>{count(converted)} of {count(eligible)} mature verified customers</span></div><b>{conversion(converted, eligible)}</b></div>;
+  const eligible = registrations[`eligible${days}`] || 0, converted = registrations[`converted${days}`] || 0, recent = registrations[`tooRecent${days}`] || 0;
+  // No eligible customers → the outcome is not measurable yet; never shown as 0%.
+  return <div className="ca-cohort"><div><strong>First order within {days} days of verification</strong><span>{eligible ? `${count(converted)} of ${count(eligible)} customers whose ${days}-day window has ended` : `No customer's ${days}-day window has ended yet`}</span><span>{count(recent)} verified too recently to judge · {count(registrations.verifiedWithoutTimestamp)} verified before verification dates were recorded (not measurable)</span></div><b>{eligible ? conversion(converted, eligible) : 'Not measurable yet'}</b></div>;
+}
+function collectionText(collection) {
+  if (!collection?.enabled) return ['Website behavioral analytics is off', 'Registration and order reports still work from business records. Views, carts and checkout steps are unavailable.'];
+  return [collection.basis === 'notice' ? 'Website behavioral analytics is on (first-party, disclosed in the Privacy notice)' : 'Website behavioral analytics is on for customers who opted in',
+    `Collected on the website under the ${collection.basis === 'notice' ? 'legitimate-interest notice — customers were not asked to opt in' : 'opt-in choice'}; raw activity is kept ${collection.retentionDays} days. The current Android app is not instrumented and earlier browsing was never recorded, so observed counts are a partial view of real interest.`];
 }
 export default function CustomerAnalytics() {
   const [draft, setDraft] = useState(initial), [filters, setFilters] = useState(initial);
@@ -64,19 +71,28 @@ export default function CustomerAnalytics() {
     {error && <div role="alert" className="ca-error">{error}</div>}
     {loading && <div role="status" className="ca-empty">Loading customer analytics…</div>}
     {!loading && data && <>
-      <aside className={`ca-notice ${data.collection.enabled ? '' : 'ca-notice-paused'}`}><strong>{data.collection.enabled ? 'Optional collection is enabled for consenting customers' : 'Behavioral collection is disabled'}</strong><span>{data.collection.enabled ? `Raw activity retention: ${data.collection.retentionDays} days. Instrumented activity represents customers who opted in.` : 'Registration and order records remain available. Historical browsing, platform and campaign data may be unknown.'}</span></aside>
+      <aside className={`ca-notice ${data.collection.enabled ? '' : 'ca-notice-paused'}`}><strong>{collectionText(data.collection)[0]}</strong><span>{collectionText(data.collection)[1]}</span></aside>
       {tab === 'overview' ? <>
         <AnalyticsFunnel key={JSON.stringify(filters)} filters={filters} refresh={refresh} />
-        <section className="ca-panel"><h2>Shopping and sales</h2><div className="ca-observation"><span>Product views</span><b>{events.product_viewed ? count(events.product_viewed.events) : 'Unavailable'}</b><span>Registered product viewers</span><b>{events.product_viewed ? count(events.product_viewed.customers) : 'Unavailable'}</b><span>Confirmed add / increase events</span><b>{events.cart_item_added ? count(events.cart_item_added.events) : 'Unavailable'}</b><span>Checkout starts</span><b>{events.checkout_started ? count(events.checkout_started.events) : 'Unavailable'}</b><span>Non-cancelled booked order value</span><b>{orders.bookedRevenueCents == null || orders.unknownBookedOrders > 0 ? 'Unavailable' : `$${(orders.bookedRevenueCents / 100).toFixed(2)}`}</b></div><p className="ca-help">Order value includes persisted order discounts and delivery; it is not payment collected. {orders.unknownBookedOrders > 0 && `${count(orders.unknownBookedOrders)} historical orders lack a trustworthy total. `}Detailed Product Performance shows merchandise line value separately. Independent event counts above are not conversion rates.</p></section>
-        <section className="ca-metrics" aria-label="Registration and order metrics">
-          <Metric label="Registration requests" value={count(registrations.requested)} detail="Accounts requested during the selected period" />
-          <Metric label="Pending verification" value={count(registrations.pending)} detail="Requested in period; not yet phone verified" />
-          <Metric label="Verified registrations" value={count(registrations.completedInPeriod)} detail="Actual verification completed in period" />
-          <Metric label="Registered, never ordered" value={count(registrations.neverOrdered)} detail="Selected registration cohort; retained order history" accent />
-          <Metric label="Orders placed" value={count(orders.placed)} detail="Authoritative committed orders in period" />
-          <Metric label="First orders" value={count(orders.first)} detail="First retained placement per linked customer" accent />
-          <Metric label="Repeat orders" value={count(orders.repeat)} detail="A prior retained placement exists" />
-          <Metric label="Delivered now" value={count(orders.deliveredNow)} detail="Orders placed in period, currently Delivered" />
+        <section className="ca-panel"><h2>Observed shopping activity (website)</h2><div className="ca-observation"><span>Product views</span><b>{events.product_viewed ? count(events.product_viewed.events) : 'Unavailable'}</b><span>Registered product viewers</span><b>{events.product_viewed ? count(events.product_viewed.customers) : 'Unavailable'}</b><span>Confirmed add / increase events</span><b>{events.cart_item_added ? count(events.cart_item_added.events) : 'Unavailable'}</b><span>Checkout starts</span><b>{events.checkout_started ? count(events.checkout_started.events) : 'Unavailable'}</b></div><p className="ca-help">Event counts, not people, and not conversion rates. “Unavailable” means nothing was observed for these filters — not that customers showed no interest.</p></section>
+        <section className="ca-panel" aria-label="Registration cohort"><div className="ca-section-title"><h2>Registration cohort</h2><span>Accounts requested {filters.from} to {filters.to}</span></div>
+          <p className="ca-help">Follows the customers who registered in this period. Verification status is their current state.</p>
+          <div className="ca-metrics">
+            <Metric label="Registrations" value={count(registrations.requested)} detail="Accounts requested in the period" />
+            <Metric label="Verified now" value={count(registrations.verifiedNow)} detail={`${count(registrations.pending)} not yet verified`} />
+            <Metric label="Have ordered" value={count((registrations.requested || 0) - (registrations.neverOrdered || 0))} detail="At least one retained order, at any time" />
+            <Metric label="Never ordered" value={count(registrations.neverOrdered)} detail="No retained order yet — not a lost customer" accent />
+          </div>
+        </section>
+        <section className="ca-panel" aria-label="Sales activity"><div className="ca-section-title"><h2>Sales activity</h2><span>All orders placed in the period, any registration date</span></div>
+          <p className="ca-help">A different population from the cohort above, so the two are never divided into a “conversion rate”. Booked sales include delivery and discounts and are not cash collected.</p>
+          <div className="ca-metrics">
+            <Metric label="Orders placed" value={count(orders.placed)} detail={`${count(orders.first)} first orders · ${count(orders.repeat)} repeat orders${orders.cancelledNow ? ` · includes ${count(orders.cancelledNow)} now cancelled (Sales & Profit excludes them)` : ''}`} />
+            <Metric label="Purchasing customers" value={count(orders.buyers)} detail={`${count(orders.firstTimeBuyers)} first-time · ${count(orders.returningBuyers)} returning`} accent />
+            <Metric label="Booked sales" value={orders.bookedRevenueCents == null || orders.unknownBookedOrders > 0 ? 'Unavailable' : money(orders.bookedRevenueCents / 100)} detail={orders.unknownBookedOrders > 0 ? `${count(orders.unknownBookedOrders)} historical orders lack a trustworthy total` : 'Non-cancelled order totals'} />
+            <Metric label="Delivered now" value={count(orders.deliveredNow)} detail="Placed in period and currently Delivered" />
+          </div>
+          <p className="ca-help">{count(registrations.completedInPeriod)} phone verifications were completed in this period (customers may have registered earlier).</p>
         </section>
         <div className="ca-grid">
           <section className="ca-panel"><div className="ca-section-title"><h2>Observed activity by stage</h2><span>Distinct registered customers</span></div>
@@ -94,8 +110,10 @@ export default function CustomerAnalytics() {
         </section>
         <section className="ca-panel ca-quality"><h2>Coverage and definitions</h2><p>{count(registrations.verifiedWithoutTimestamp)} verified accounts in this cohort have an unknown historical verification time. {count(orders.unknownPlatform)} orders have unknown platform context. {count(orders.unknownBuyer)} orders cannot be classified as first/repeat.</p><ul>{data.limitations.map(note => <li key={note}>{note}</li>)}</ul><p>Last order-event reconciliation: {analyticsDate(data.collection.lastReconciledAt)} · Updated {analyticsDate(data.generatedAt)}</p></section>
       </> : tab === 'products' ? <AnalyticsProducts key={JSON.stringify(filters)} filters={filters} refresh={refresh} /> : tab === 'carts' ? <AnalyticsCarts key={JSON.stringify(filters)} filters={filters} refresh={refresh} /> : <section className="ca-panel">
-        <h2>Customers needing attention</h2><p className="ca-help">Registrations in the selected period. This view summarizes activity and current saved carts; it does not authorize outreach.</p>
-        {!data.followupAllowed ? <div className="ca-empty">Customer follow-up requires explicit staff permission. Contact the account administrator.</div> : <>
+        <h2>Customer follow-up</h2><p className="ca-help">Aggregate groups for the selected period and customer group. No names or phone numbers are shown here.</p>
+        <div className="ca-metrics"><Metric label="Registered, never ordered" value={count(registrations.neverOrdered)} detail="Registration cohort" accent /><Metric label="First-time buyers" value={count(orders.firstTimeBuyers)} detail="First retained order in this period" /><Metric label="Returning buyers" value={count(orders.returningBuyers)} detail="Ordered before this period too" /><Metric label="Not yet verified" value={count(registrations.pending)} detail="Registration cohort" /></div>
+        <h3>Customers needing attention</h3><p className="ca-help">The named list requires explicit staff permission and does not authorize outreach.</p>
+        {!data.followupAllowed ? <div className="ca-empty">The named follow-up list requires explicit staff permission (configured by the account administrator). The aggregate counts above remain available.</div> : <>
           <div className="ca-follow-filters"><label>Orders<select value={buyer} onChange={event => { setBuyer(event.target.value); setCursorStack([null]); }}><option value="never">Never ordered</option><option value="all">All customers</option></select></label><label>Verification<select value={verification} onChange={event => { setVerification(event.target.value); setCursorStack([null]); }}><option value="all">All statuses</option><option value="pending">Pending</option><option value="verified">Verified</option></select></label></div>
           {followLoading && <p role="status">Loading follow-up…</p>}{followError && <p role="alert" className="ca-error">{followError}</p>}
           {!followLoading && !followError && followup && <>

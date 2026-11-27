@@ -4,3 +4,44 @@
 .ca-product-table th { white-space: normal; min-width: 100px; }
 .ca-product-table td:first-child { min-width: 190px; }
 .ca-product-table td:last-child { min-width: 300px; }
+
+/* Shared report kit (Customer Analytics + Sales & Profit) */
+.ca-notice-muted { border-color: #d4dae3; background: #f6f8fa; }
+.ca-notice-info { border-color: #bdd7cb; background: #eff7f3; }
+.rk-sections { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+.rk-section { background: #fff; border: 1px solid #e0e4e9; border-radius: 12px; padding: 14px; }
+.rk-section-active { border-color: #a34c36; box-shadow: 0 0 0 1px #a34c36 inset; }
+.rk-section h3 { margin: 0 0 10px; font-size: 13px; letter-spacing: .6px; text-transform: uppercase; color: #8e3f2d; }
+.rk-section > div { display: flex; flex-direction: column; gap: 6px; }
+.rk-section button { min-height: 34px; padding: 6px 10px; text-align: left; font-size: 14px; font-weight: 500; }
+.rk-controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: end; margin: 14px 0 6px; }
+.rk-controls label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; min-width: 180px; }
+.rk-controls .rk-check { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 500; }
+.rk-controls .rk-check input { width: 18px; height: 18px; }
+.rk-metrics-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.rk-table td.rk-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rk-table td { min-width: 0; }
+.rk-sort { background: none; border: 0; padding: 0; min-height: 0; color: inherit; font-weight: 600; text-align: left; }
+.rk-definitions { margin: 18px 0; font-size: 14px; color: #626b79; }
+.rk-definitions summary { cursor: pointer; font-weight: 600; color: #333b49; }
+.rk-picker label { display: grid; gap: 6px; font-weight: 600; max-width: 520px; }
+.rk-picker ul { list-style: none; padding: 0; margin: 10px 0; display: flex; flex-wrap: wrap; gap: 8px; max-height: 220px; overflow: auto; }
+.rk-picker li button { min-height: 34px; padding: 6px 12px; font-weight: 500; }
+.rk-hbars { margin: 0; display: grid; gap: 8px; }
+.rk-hbars figcaption, .rk-vbars figcaption { font-weight: 600; margin-bottom: 8px; font-size: 15px; }
+.rk-hbar { display: grid; grid-template-columns: minmax(120px, 240px) 1fr auto; gap: 12px; align-items: center; font-size: 14px; }
+.rk-hbar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #333b49; }
+.rk-hbar-track { height: 12px; background: #edf0f3; border-radius: 4px; overflow: hidden; }
+.rk-hbar-track i { display: block; height: 100%; background: #a95b45; border-radius: 0 4px 4px 0; }
+.rk-hbar-value { font-variant-numeric: tabular-nums; color: #333b49; min-width: 90px; text-align: right; }
+.rk-vbars { margin: 0; }
+.rk-vbars-plot { display: flex; align-items: flex-end; gap: 2px; height: 180px; border-bottom: 1px solid #d9dfe6; }
+.rk-vbar { flex: 1; height: 100%; display: flex; align-items: flex-end; min-width: 3px; }
+.rk-vbar i { display: block; width: 100%; background: #a95b45; border-radius: 4px 4px 0 0; }
+.rk-vbar:hover i { background: #7f3c2a; }
+.rk-vbar .rk-vbar-gap { height: 2px; background: repeating-linear-gradient(90deg, #c8ced6 0 3px, transparent 3px 6px); border-radius: 0; }
+.rk-vbars-axis { display: flex; justify-content: space-between; font-size: 12px; color: #687180; margin-top: 4px; }
+.ca-product-table.ca-product-compact { min-width: 0; }
+.ca-row-details td { background: #fafbfc; }
+@media (max-width: 1200px) { .rk-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ca-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ca-grid { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .customer-analytics { padding: 16px; } .rk-sections, .ca-metrics, .rk-metrics-3 { grid-template-columns: 1fr; } .ca-header { flex-direction: column; align-items: flex-start; } .ca-metric strong { font-size: 26px; } .rk-hbar { grid-template-columns: 1fr auto; } .rk-hbar-track { grid-column: 1 / -1; grid-row: 2; } }

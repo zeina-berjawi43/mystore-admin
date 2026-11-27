@@ -1,5 +1,6 @@
 import ProductImage from "../components/ProductImage";
 import CostPricing from '../components/CostPricing';
+import { BELOW_COST, belowCost } from '../utils/cost-pricing';
 import ImageFrameEditor from "../components/ImageFrameEditor";
 import { authorizedFetch as fetch } from '../utils/admin-api';
 import { sessionStorageAdapter } from '../utils/session-storage';
@@ -55,6 +56,7 @@ useState(null);
 
 const [saving, setSaving] = useState(false);
 const [pricingBusy, setPricingBusy] = useState(false);
+const [pricingFloorIssue, setPricingFloorIssue] = useState('');
 const [uploadingImage, setUploadingImage] =
 useState(false);
 
@@ -473,6 +475,7 @@ try {
 
 const resetForm = () => {
 setPricingBusy(false);
+setPricingFloorIssue('');
 if (imagePreview && imagePreview.startsWith("blob:")) {
 URL.revokeObjectURL(imagePreview);
 }
@@ -572,6 +575,10 @@ event.preventDefault();
 if (pricingBusy) { alert('Wait for a valid pricing calculation before saving.'); return; }
 // Invalid cost text must never serialize as null and silently clear a saved cost.
 if (String(form.costPrice ?? '').trim() !== '' && !/^\d{1,7}(\.\d{1,8})?$/.test(String(form.costPrice).trim())) { alert('Enter a valid cost (for example 12.50) or leave it empty.'); return; }
+// Never save a selling price below a recorded cost (compared in cents). Missing cost is not 0.
+if (belowCost(form.price, form.costPrice)) { alert(BELOW_COST); return; }
+// Any class's final price (incl. discount) below cost: shown in the form and blocked here; the backend also enforces it.
+if (pricingFloorIssue) { alert(pricingFloorIssue); return; }
 
 if (
   !form.name.trim() ||
@@ -625,6 +632,7 @@ try {
     description: form.description.trim(),
     price,
     costPrice: form.costPrice === '' ? null : Number(form.costPrice),
+    ...(form.pricingIntent ? { pricingIntent: form.pricingIntent } : {}),
     discount,
     image: imageURL,
     ...(form.imageFrame !== undefined ? { imageFrame: form.imageFrame } : {}),
@@ -1295,7 +1303,7 @@ return ( <div className="products-page"> <div className="products-header"> <div>
             />
           </div>
 
-          <CostPricing key={editingProduct?._id || 'new'} selling={String(form.price)} cost={String(form.costPrice ?? '')} onChange={values => setForm(previous => ({ ...previous, ...values }))} onBusy={setPricingBusy} disabled={saving} />
+          <CostPricing key={editingProduct?._id || 'new'} selling={String(form.price)} cost={String(form.costPrice ?? '')} discount={form.discount} onFloor={setPricingFloorIssue}onChange={values => setForm(previous => ({ ...previous, ...values }))} onBusy={setPricingBusy} disabled={saving} />
           <div className="form-row">
             <div className="form-group">
               <label>Discount %</label>

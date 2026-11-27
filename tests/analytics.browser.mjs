@@ -32,12 +32,23 @@ function adminFixture() {
       if (window.salesError) return new Response(JSON.stringify({ message: 'Synthetic sales report error' }), { status: 503 });
       data = { title: 'Product Profitability', columns: ['product', 'revenue', 'knownGrossProfit'], rows: window.salesEmpty ? [] : [{ product: target.searchParams.get('page') === '2' ? 'Second profit product' : 'Cost fixture', revenue: 36, knownGrossProfit: null }], summary: { revenue: 36, knownGrossProfit: null, profitCoverage: null, orders: 3 }, hasNext: target.searchParams.get('page') !== '2', definitions: ['Historical profits unavailable; known profit is not net profit.'] };
     }
-    if (route === '/intelligence/pricing') {
+    if (route === '/intelligence/pricing' || route === '/intelligence/pricing/floor') {
+      // Class price preview (mirrors the server engine: class adjustment, then product discount).
+      if (route === '/intelligence/pricing/floor') {
+        const b = JSON.parse(options.body), p = Number(b.price), d = Number(b.discount || 0), c = b.cost === '' ? null : Number(b.cost);
+        const prices = [['A', 'A-D', -3], ['B', 'B-D', 0], ['C', 'C-D', 10]].map(([id, name, a]) => ({ id, name, price: Math.round(p * (1 + a / 100) * (1 - d / 100) * 100) / 100 }));
+        window.floorRequests = (window.floorRequests || 0) + 1;
+        return new Response(JSON.stringify({ cost: c, prices, below: c == null ? [] : prices.filter(x => Math.round(x.price * 100) < Math.round(c * 100)) }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
       const body = JSON.parse(options.body); window.priceRequests.push(body);
       const field = ['cost', 'markup', 'selling'].find(k => !body.recent.includes(k));
       const c = Number(body.values.cost), m = Number(body.values.markup), s = Number(body.values.selling);
       // Browser fixture simulates the API; exact financial formulas are backend-tested.
-      data = { field, value: String(field === 'selling' ? c * (1 + m / 100) : field === 'cost' ? s / (1 + m / 100) : ((s - c) / c) * 100), baseClass: { id: 'B', name: 'B-D' } };
+      // Mirrors the backend: Cost is never derived, and a final price below cost is flagged.
+      if (field === 'cost') return new Response(JSON.stringify({ message: 'Cost is entered manually and is never calculated.' }), { status: 400 });
+      const value = field === 'selling' ? c * (1 + m / 100) : ((s - c) / c) * 100, sell = field === 'selling' ? value : s;
+      const belowCost = Math.round(sell * 100) < Math.round(c * 100);
+      data = { field, value: String(value), belowCost, error: belowCost ? 'Selling price cannot be lower than purchase cost.' : null, baseClass: { id: 'B', name: 'B-D' } };
     }
     if (route === '/products' || route === '/products/admin/all') data = { products: [window.savedProduct] };
     if (route === '/products/507f1f77bcf86cd799439011' && options.method === 'PUT') { Object.assign(window.savedProduct, JSON.parse(options.body)); data = { product: window.savedProduct }; }
@@ -107,7 +118,7 @@ try {
   await send('Page.navigate', { url: `http://127.0.0.1:${admin.address().port}/customer-analytics` });
   await until(`document.querySelectorAll('.ca-metric').length === 8`);
   assert.equal(await evaluate('window.analyticsFilters[0].group'), 'all');
-  assert.ok(await evaluate(`document.body.innerText.includes('Behavioral collection is disabled') && document.body.innerText.includes('50.0%') && document.body.innerText.includes('Below the minimum order')`));
+  assert.ok(await evaluate(`document.body.innerText.includes('Website behavioral analytics is off') && document.body.innerText.includes('Registration cohort') && document.body.innerText.includes('Sales activity') && document.body.innerText.includes('50.0%') && document.body.innerText.includes('Below the minimum order')`));
   await evaluate(`const select=Array.from(document.querySelectorAll('.ca-filters label')).find(node=>node.textContent.includes('Customer group')).querySelector('select'); select.value='retail'; select.dispatchEvent(new Event('change',{bubbles:true}));`); await click('Apply filters');
   await until(`window.analyticsFilters.at(-1).group === 'retail' && document.querySelectorAll('.ca-metric').length === 8`);
   await click('Customer follow-up'); await until(`document.body.innerText.includes('Fixture Wholesale')`);
@@ -122,20 +133,22 @@ try {
   await evaluate('window.followupAllowed=false'); await click('Refresh'); await until(`!document.querySelector('.ca-header button').disabled`); await click('Customer follow-up');
   await until(`document.body.innerText.includes('requires explicit staff permission')`);
   await click('Product Performance'); await until(`document.body.innerText.includes('Fixture Product')`);
-  assert.ok(await evaluate(`document.body.innerText.includes('Unavailable') && document.body.innerText.includes('$54.00') && document.body.innerText.includes('B-D (B): $9.00')`));
+  assert.ok(await evaluate(`document.body.innerText.includes('Unavailable') && document.body.innerText.includes('$54.00') && !document.body.innerText.includes('B-D: $9.00')`), 'class prices are in details, not the main table');
+  await click('Details'); await until(`document.body.innerText.includes('B-D: $9.00') && document.body.innerText.includes('not proof of abandonment')`);
   assert.equal(await evaluate('document.documentElement.scrollWidth <= 410'), true, 'Product table scrolls within mobile viewport');
   await click('Price evidence'); await until(`document.body.innerText.includes('No trustworthy offered-price observations')`); await click('Close evidence');
   await click('Next products'); await until(`document.body.innerText.includes('Fixture Second Product')`); await click('Previous products'); await until(`document.body.innerText.includes('Fixture Product')`);
   await evaluate('window.productError=true'); await click('Refresh'); await until(`document.body.innerText.includes('Synthetic report unavailable')`);
-  await evaluate('window.productError=false;window.productEmpty=true'); await click('Retry products'); await until(`document.body.innerText.includes('No products match this page')`);
+  await evaluate('window.productError=false;window.productEmpty=true'); await click('Retry products'); await until(`document.body.innerText.includes('No products match these criteria')`);
   await click('Cart lifecycle'); await until(`document.body.innerText.includes('Cart abandonment is unavailable')`);
   console.log('PASS admin browser: wholesale default, date/segment form, cohorts, safe reason labels, restricted follow-up, pagination, desktop/mobile layouts.');
   await send('Page.navigate', { url: `http://127.0.0.1:${admin.address().port}/sales-intelligence` });
-  await until(`document.body.innerText.includes('Cost fixture') && document.body.innerText.includes('Historical profits')`);
-  assert.ok(await evaluate(`document.body.innerText.includes('Unavailable') && document.body.innerText.includes('Not activated')`));
+  await until(`document.body.innerText.toLowerCase().includes('sales overview') && document.body.innerText.toLowerCase().includes('offers & opportunities')`); await click('Product Profitability');
+  await until(`document.body.innerText.includes('Cost fixture') && document.body.innerText.includes('Profit recording: not activated')`);
+  assert.ok(await evaluate(`document.body.innerText.includes('Unavailable') && document.body.innerText.includes('$36.00') && !document.body.innerText.includes('USD for monetary amounts')`));
   await click('Next'); await until(`document.body.innerText.includes('Second profit product')`); await click('Previous'); await until(`document.body.innerText.includes('Cost fixture')`);
   await evaluate(`window.salesError=true`); await click('Refresh'); await until(`document.body.innerText.includes('Synthetic sales report error')`);
-  await evaluate(`window.salesError=false;window.salesEmpty=true`); await click('Refresh'); await until(`document.body.innerText.includes('No qualifying records')`);
+  await evaluate(`window.salesError=false;window.salesEmpty=true`); await click('Refresh'); await until(`document.body.innerText.includes('No qualifying results')`);
   assert.equal(await evaluate('document.documentElement.scrollWidth <= 410'), true, 'Sales report fits mobile viewport');
   await send('Page.navigate', { url: `http://127.0.0.1:${admin.address().port}/products` });
   await until(`document.body.innerText.includes('Cost fixture')`); await click('Edit');
@@ -146,10 +159,33 @@ try {
   await until(`document.querySelector('input[aria-label="Profit (%)"]').value==='20'`);
   assert.equal(await evaluate(`document.querySelector('input[aria-label="Selling Price ($)"]').value`), '12');
   await setInput('Profit (%)', '30'); await until(`Number(document.querySelector('input[aria-label="Selling Price ($)"]').value)===13`);
-  await setInput('Selling Price ($)', '26'); await until(`Number(document.querySelector('input[aria-label="Cost ($)"]').value)===20`);
+  // Selling-only edit: Cost stays $10 (never derived) and Percentage is recalculated.
+  await setInput('Selling Price ($)', '26'); await until(`Number(document.querySelector('input[aria-label="Profit (%)"]').value)===160`);
+  assert.equal(await evaluate(`document.querySelector('input[aria-label="Cost ($)"]').value`), '10');
+  assert.ok(!(await evaluate('window.priceRequests.filter(r => r.recent).some(r => !r.recent.includes("cost"))')), 'cost is part of every calculation request');
   await click('Update Product'); await until(`!document.querySelector('.cost-pricing')`);
-  assert.equal(await evaluate('window.savedProduct.price'), 26); assert.equal(await evaluate('window.savedProduct.costPrice'), 20);
-  await click('Edit'); await until(`document.querySelector('input[aria-label="Cost ($)"]')?.value==='20'`);
+  assert.equal(await evaluate('window.savedProduct.price'), 26); assert.equal(await evaluate('window.savedProduct.costPrice'), 10);
+  await click('Edit'); await until(`document.querySelector('input[aria-label="Cost ($)"]')?.value==='10' && document.querySelector('input[aria-label="Profit (%)"]')?.value==='160'`);
+  // Established product, Cost-only edit: Percentage stays 160%, Selling Price recalculated ($12 × 2.6 = $31.20).
+  await setInput('Cost ($)', '12'); await until(`Math.abs(Number(document.querySelector('input[aria-label="Selling Price ($)"]').value) - 31.2) < 0.001`);
+  assert.equal(await evaluate(`document.querySelector('input[aria-label="Profit (%)"]').value`), '160');
+  // Below cost: required message shown and Save blocked; nothing saved, cost not changed.
+  await setInput('Selling Price ($)', '5'); await until(`document.body.innerText.includes('Selling price cannot be lower than purchase cost.')`);
+  await click('Update Product'); await wait(400);
+  assert.ok(await evaluate(`!!document.querySelector('.cost-pricing')`), 'form stays open'); assert.equal(await evaluate('window.savedProduct.price'), 26); assert.equal(await evaluate('window.savedProduct.costPrice'), 10);
+  await setInput('Selling Price ($)', '30'); await until(`!document.body.innerText.includes('Selling price cannot be lower than purchase cost.') && Number(document.querySelector('input[aria-label="Profit (%)"]').value)===150`);
+  // Class-specific warning BEFORE saving: base $12.20 is above the $12 cost, but A-D (-3%) = $11.83 is not.
+  await until(`document.querySelector('.cost-pricing-classes')?.innerText.includes('A-D $29.10')`);
+  await setInput('Selling Price ($)', '12.2'); await until(`document.querySelector('.cost-pricing-classes .below')?.innerText.includes('A-D $11.83') && document.body.innerText.includes('Below cost: A-D $11.83')`);
+  assert.ok(!(await evaluate(`document.querySelector('.cost-pricing-classes').innerText.includes('B-D $12.20 — below cost')`)), 'only the breaching class is flagged');
+  await click('Update Product'); await wait(400);
+  assert.ok(await evaluate(`!!document.querySelector('.cost-pricing')`), 'Save blocked by the class floor'); assert.equal(await evaluate('window.savedProduct.price'), 26);
+  // A discount that drives classes below cost is flagged too (form discount field feeds the preview).
+  await setInput('Selling Price ($)', '30'); await until(`!document.querySelector('.cost-pricing-classes .below')`);
+  await evaluate(`(() => { const input = document.querySelector('input[name="discount"]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(input, '70'); input.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  await until(`document.body.innerText.includes('Below cost: A-D $8.73, B-D $9.00, C-D $9.90')`);
+  await evaluate(`(() => { const input = document.querySelector('input[name="discount"]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(input, '0'); input.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  await until(`!document.querySelector('.cost-pricing-classes .below')`);
   assert.equal(await evaluate('document.documentElement.scrollWidth <= 410'), true, 'Three-field calculator fits mobile');
   console.log('PASS sales/profit browser: unknown profit, disabled gates, pagination, failures/empty state, all three calculator editing combinations, normal save and reload, mobile layout.');
   await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: script.identifier });

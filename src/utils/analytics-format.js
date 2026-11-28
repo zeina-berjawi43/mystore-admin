@@ -7,6 +7,15 @@ export function analyticsDate(value) {
   return value ? new Intl.DateTimeFormat('en-GB', { timeZone: ANALYTICS_TIME_ZONE, dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : 'Unknown';
 }
 export function conversion(numerator, denominator) { return denominator > 0 ? `${(100 * numerator / denominator).toFixed(1)}%` : '—'; }
+// Same "too small for reliable rates" rule the sales funnel already used. Presentation only:
+// counts come first, and a percentage is shown only once the base reaches the minimum.
+export const MIN_RATE_SAMPLE = 20;
+export function sampleRate(numerator, denominator, min = MIN_RATE_SAMPLE) {
+  if (denominator == null || numerator == null) return 'Unavailable';
+  if (!(denominator > 0)) return 'No observations';
+  const counts = `${Number(numerator).toLocaleString()} of ${Number(denominator).toLocaleString()}`;
+  return denominator < min ? `${counts} · Insufficient evidence` : `${counts} (${conversion(numerator, denominator)})`;
+}
 export function analyticsRange(preset, now = new Date()) {
   const today = analyticsDay(now), shift = days => new Date(Date.parse(today) + days * 86400000).toISOString().slice(0, 10);
   if (preset === 'yesterday') return { from: shift(-1), to: shift(-1) };
